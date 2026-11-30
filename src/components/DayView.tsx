@@ -1,7 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { formatDayTitle } from "../dates";
-import { lessonsOn } from "../schedule";
+import { lessonsOn, placeLessons } from "../schedule";
 import { buildSlots, floorToSlot, formatTimeLabel, fromMinutes, SLOT_MINUTES, toMinutes } from "../time";
 import type { Lesson } from "../types";
 import { cx } from "../cx";
@@ -9,22 +9,16 @@ import { LessonCard } from "./LessonCard";
 
 function TimeSlot({
   slot,
-  lessons,
   today,
   focus,
-  justSavedId,
   draggingStart,
   nowMinutes,
-  onEdit,
 }: {
   slot: string;
-  lessons: Lesson[];
   today: string;
   focus: string;
-  justSavedId: string | null;
   draggingStart: string | null;
   nowMinutes: number | null;
-  onEdit: (lesson: Lesson) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `time:${slot}` });
   const slotMinutes = toMinutes(slot);
@@ -39,12 +33,7 @@ function TimeSlot({
       data-slot={slot}
     >
       <div className="slot__label">{formatTimeLabel(slot)}</div>
-      <div className="slot__body">
-        {canDrop ? <div className="drop-hint">Move to {formatTimeLabel(slot)}</div> : null}
-        {lessons.map((lesson) => (
-          <LessonCard key={lesson.id} lesson={lesson} fresh={lesson.id === justSavedId} onEdit={onEdit} />
-        ))}
-      </div>
+      <div className="slot__body">{canDrop ? <div className="drop-hint">Move to {formatTimeLabel(slot)}</div> : null}</div>
       {showNow && focus === today ? (
         <div className="now-line" style={{ top: `${((nowMinutes! - slotMinutes) / SLOT_MINUTES) * 100}%` }} />
       ) : null}
@@ -69,16 +58,12 @@ export function DayView({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const dayLessons = lessonsOn(lessons, focus);
-  const slots = buildSlots(dayLessons.map((lesson) => lesson.start));
-  const grouped = new Map<string, Lesson[]>();
-  for (const slot of slots) grouped.set(slot, []);
-  for (const lesson of dayLessons) {
-    const key = floorToSlot(lesson.start);
-    const bucket = grouped.get(key);
-    if (bucket) bucket.push(lesson);
-    else grouped.set(key, [lesson]);
-  }
-
+  const slots = buildSlots(
+    dayLessons.map((lesson) => lesson.start),
+    dayLessons.map((lesson) => lesson.end),
+  );
+  const gridStart = toMinutes(slots[0] ?? "07:00");
+  const placed = placeLessons(dayLessons);
   const nowMinutes = focus === today ? new Date().getHours() * 60 + new Date().getMinutes() : null;
 
   useEffect(() => {
@@ -103,19 +88,18 @@ export function DayView({
   return (
     <div className="day-board" ref={ref} aria-label={formatDayTitle(focus)}>
       {dayLessons.length === 0 ? <p className="empty-banner">No classes this day.</p> : null}
-      {slots.map((slot) => (
-        <TimeSlot
-          key={slot}
-          slot={slot}
-          lessons={grouped.get(slot) ?? []}
-          today={today}
-          focus={focus}
-          justSavedId={justSavedId}
-          draggingStart={draggingStart}
-          nowMinutes={nowMinutes}
-          onEdit={onEdit}
-        />
-      ))}
+      <div className="day-grid">
+        {slots.map((slot) => (
+          <TimeSlot key={slot} slot={slot} today={today} focus={focus} draggingStart={draggingStart} nowMinutes={nowMinutes} />
+        ))}
+        <div className="day-events" style={{ "--grid-start": gridStart } as CSSProperties}>
+          {dayLessons.map((lesson) => {
+            const frame = placed.get(lesson.id);
+            if (!frame) return null;
+            return <LessonCard key={lesson.id} lesson={lesson} fresh={lesson.id === justSavedId} frame={frame} onEdit={onEdit} />;
+          })}
+        </div>
+      </div>
     </div>
   );
 }

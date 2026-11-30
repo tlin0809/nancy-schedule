@@ -16,6 +16,59 @@ export function lessonsOn(lessons: Lesson[], iso: string): Lesson[] {
   return lessons.filter((lesson) => lesson.date === iso).sort(compareLessons);
 }
 
+export interface LessonPlacement {
+  start: number;
+  minutes: number;
+  lane: number;
+  lanes: number;
+}
+
+export function placeLessons(lessons: Lesson[]): Map<string, LessonPlacement> {
+  const items = lessons
+    .map((lesson) => ({
+      id: lesson.id,
+      start: toMinutes(lesson.start),
+      end: toMinutes(lesson.end),
+    }))
+    .sort((a, b) => a.start - b.start || a.end - b.end || a.id.localeCompare(b.id));
+  const placed = new Map<string, LessonPlacement>();
+  let cluster: typeof items = [];
+  let clusterEnd = -1;
+
+  function flush() {
+    const laneEnds: number[] = [];
+    const assigned: { id: string; start: number; end: number; lane: number }[] = [];
+    for (const item of cluster) {
+      let lane = laneEnds.findIndex((end) => end <= item.start);
+      if (lane < 0) {
+        lane = laneEnds.length;
+        laneEnds.push(item.end);
+      } else {
+        laneEnds[lane] = item.end;
+      }
+      assigned.push({ id: item.id, start: item.start, end: item.end, lane });
+    }
+    for (const item of assigned) {
+      placed.set(item.id, {
+        start: item.start,
+        minutes: Math.max(item.end - item.start, 15),
+        lane: item.lane,
+        lanes: Math.max(laneEnds.length, 1),
+      });
+    }
+    cluster = [];
+    clusterEnd = -1;
+  }
+
+  for (const item of items) {
+    if (cluster.length > 0 && item.start >= clusterEnd) flush();
+    cluster.push(item);
+    clusterEnd = Math.max(clusterEnd, item.end);
+  }
+  if (cluster.length > 0) flush();
+  return placed;
+}
+
 export function lessonLabel(lesson: Pick<Lesson, "start" | "end" | "student" | "subject">): string {
   return `${formatRange(lesson.start, lesson.end)} | ${lesson.student} | ${lesson.subject}`;
 }

@@ -1,8 +1,8 @@
 import type { CSSProperties, KeyboardEvent } from "react";
 import { useDraggable } from "@dnd-kit/core";
-import type { Lesson } from "../types";
 import { subjectColor } from "../colors";
-import { lessonLabel } from "../schedule";
+import { lessonLabel, type LessonPlacement } from "../schedule";
+import type { Lesson } from "../types";
 import { cx } from "../cx";
 import { PencilIcon } from "./icons";
 
@@ -60,11 +60,13 @@ export function LessonCard({
   lesson,
   compact = false,
   fresh = false,
+  frame,
   onEdit,
 }: {
   lesson: Lesson;
   compact?: boolean;
   fresh?: boolean;
+  frame?: LessonPlacement;
   onEdit: (lesson: Lesson) => void;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
@@ -107,8 +109,17 @@ export function LessonCard({
 
   if (compact) return card;
 
+  const framed = frame
+    ? ({
+        "--start": frame.start,
+        "--minutes": frame.minutes,
+        "--lane": frame.lane,
+        "--lanes": frame.lanes,
+      } as CSSProperties)
+    : undefined;
+
   return (
-    <div className="lesson-wrap">
+    <div className={cx("lesson-wrap", frame && "is-framed")} style={framed}>
       {card}
       <button
         type="button"

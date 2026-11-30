@@ -5,7 +5,7 @@ import { DEFAULT_SUBJECTS, LOCATIONS, REPEAT_OPTIONS, type Draft, type Lesson, t
 import { startOfMonthISO, todayISO } from "../dates";
 import { subjectColor } from "../colors";
 import { lessonLabel, overlaps } from "../schedule";
-import { DAY_LAST_END, DAY_LAST_START, DAY_START, formatDuration, formatTimeLabel, fromMinutes, timeChoices, toMinutes } from "../time";
+import { DAY_LAST_END, DAY_LAST_START, DAY_START, formatTimeLabel, fromMinutes, timeChoices, toMinutes } from "../time";
 import { cx } from "../cx";
 
 const DURATIONS = [
@@ -259,7 +259,6 @@ export function Composer({
               </select>
             </label>
           </div>
-          <p className="duration-readout">{duration > 0 ? formatDuration(duration) : "Choose an end time after the start."}</p>
           <div className="duration-list">
             {DURATIONS.map((item) => {
               const disabled = toMinutes(start) + item.minutes > DAY_LAST_END;
@@ -301,14 +300,13 @@ export function Composer({
                 type="button"
                 role="radio"
                 aria-checked={location === item}
-                className={cx("loc-toggle__btn", location === item && "is-on", item === "上門" && location === item && "is-visit")}
+                className={cx("loc-toggle__btn", location === item && "is-on")}
                 onClick={() => setLocation(item)}
               >
                 {item}
               </button>
             ))}
           </div>
-          <p className="field-note">在家 is the usual choice.</p>
         </section>
 
         {clashes.length > 0 ? (

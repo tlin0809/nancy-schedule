@@ -70,13 +70,17 @@ export function floorToSlot(hhmm: string, step = SLOT_MINUTES): string {
   return fromMinutes(minutes);
 }
 
-export function buildSlots(starts: string[]): string[] {
+export function buildSlots(starts: string[], ends: string[] = []): string[] {
   let first = DAY_START;
   let last = DAY_LAST_START;
   for (const start of starts) {
     const floored = Math.floor(toMinutes(start) / SLOT_MINUTES) * SLOT_MINUTES;
     first = Math.min(first, floored);
     last = Math.max(last, floored);
+  }
+  for (const end of ends) {
+    const covered = Math.floor((toMinutes(end) - 1) / SLOT_MINUTES) * SLOT_MINUTES;
+    last = Math.max(last, covered);
   }
   first = Math.max(0, first);
   last = Math.min(23 * 60, last);
