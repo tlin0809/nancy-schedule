@@ -1,0 +1,123 @@
+import type { CSSProperties, KeyboardEvent } from "react";
+import { useDraggable } from "@dnd-kit/core";
+import type { Lesson } from "../types";
+import { subjectColor } from "../colors";
+import { lessonLabel } from "../schedule";
+import { cx } from "../cx";
+import { PencilIcon } from "./icons";
+
+function LessonBody({ lesson, compact }: { lesson: Lesson; compact?: boolean }) {
+  const label = lessonLabel(lesson);
+  if (compact) {
+    return <p className="lesson-card__line">{label}</p>;
+  }
+  const range = label.split(" | ")[0];
+  return (
+    <>
+      <p className="lesson-card__time">{range}</p>
+      <p className="lesson-card__meta">
+        <span className="lesson-card__student">{lesson.student}</span>
+        <span className="lesson-card__pipe"> | </span>
+        <span className="lesson-card__subject">{lesson.subject}</span>
+      </p>
+      <p className={cx("lesson-card__loc", lesson.location === "上門" && "is-visit")}>{lesson.location}</p>
+    </>
+  );
+}
+
+export function LessonFace({
+  lesson,
+  compact = false,
+  overlay = false,
+  fresh = false,
+  dragging = false,
+}: {
+  lesson: Lesson;
+  compact?: boolean;
+  overlay?: boolean;
+  fresh?: boolean;
+  dragging?: boolean;
+}) {
+  return (
+    <article
+      className={cx(
+        "lesson-card",
+        compact && "lesson-card--compact",
+        overlay && "is-overlay",
+        fresh && "is-fresh",
+        dragging && "is-dragging",
+      )}
+      style={{ "--subject": subjectColor(lesson.subject) } as CSSProperties}
+      data-lesson={lesson.id}
+      aria-label={`${lessonLabel(lesson)}, ${lesson.location}. Double-click to edit.`}
+    >
+      <LessonBody lesson={lesson} compact={compact} />
+    </article>
+  );
+}
+
+export function LessonCard({
+  lesson,
+  compact = false,
+  fresh = false,
+  onEdit,
+}: {
+  lesson: Lesson;
+  compact?: boolean;
+  fresh?: boolean;
+  onEdit: (lesson: Lesson) => void;
+}) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `lesson:${lesson.id}`,
+    data: { lessonId: lesson.id },
+  });
+
+  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      onEdit(lesson);
+    }
+  }
+
+  const card = (
+    <article
+      ref={setNodeRef}
+      {...listeners}
+      {...attributes}
+      role="group"
+      tabIndex={0}
+      className={cx(
+        "lesson-card",
+        compact && "lesson-card--compact",
+        fresh && "is-fresh",
+        isDragging && "is-dragging",
+      )}
+      style={{ "--subject": subjectColor(lesson.subject) } as CSSProperties}
+      data-lesson={lesson.id}
+      aria-label={`${lessonLabel(lesson)}, ${lesson.location}. Drag to reschedule. Double-click to edit.`}
+      onDoubleClick={(event) => {
+        event.stopPropagation();
+        onEdit(lesson);
+      }}
+      onKeyDown={onKeyDown}
+    >
+      <LessonBody lesson={lesson} compact={compact} />
+    </article>
+  );
+
+  if (compact) return card;
+
+  return (
+    <div className="lesson-wrap">
+      {card}
+      <button
+        type="button"
+        className="lesson-wrap__edit"
+        aria-label={`Edit ${lesson.student}`}
+        onClick={() => onEdit(lesson)}
+      >
+        <PencilIcon />
+      </button>
+    </div>
+  );
+}

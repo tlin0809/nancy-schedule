@@ -1,0 +1,17 @@
+{
+  "name": "Nancy's Schedule",
+  "short_name": "Nancy's Schedule",
+  "description": "Personal tutoring calendar for piano, English, and IELTS.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FEFDEC",
+  "theme_color": "#FEFDEC",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

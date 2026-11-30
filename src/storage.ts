@@ -1,0 +1,128 @@
+import { DEFAULT_SUBJECTS, type Lesson, type LocationMode, type Store } from "./types";
+import { isValidDate } from "./dates";
+import { isValidTime, toMinutes } from "./time";
+
+const KEY = "nancys-schedule-v1";
+const RETIRED_SUBJECTS = ["music theory"];
+
+function isRetiredSubject(name: string): boolean {
+  return RETIRED_SUBJECTS.includes(name.trim().toLowerCase());
+}
+
+function emptyStore(): Store {
+  return {
+    version: 1,
+    lessons: [],
+    students: [],
+    subjects: [...DEFAULT_SUBJECTS],
+    lastSubject: null,
+  };
+}
+
+function isLocation(value: unknown): value is LocationMode {
+  return value === "在家" || value === "上門";
+}
+
+function isLesson(value: unknown): value is Lesson {
+  if (!value || typeof value !== "object") return false;
+  const lesson = value as Record<string, unknown>;
+  return (
+    typeof lesson.id === "string" &&
+    lesson.id.length > 0 &&
+    typeof lesson.student === "string" &&
+    lesson.student.trim().length > 0 &&
+    typeof lesson.subject === "string" &&
+    lesson.subject.trim().length > 0 &&
+    typeof lesson.date === "string" &&
+    isValidDate(lesson.date) &&
+    typeof lesson.start === "string" &&
+    isValidTime(lesson.start) &&
+    typeof lesson.end === "string" &&
+    isValidTime(lesson.end) &&
+    toMinutes(lesson.start) < toMinutes(lesson.end) &&
+    isLocation(lesson.location)
+  );
+}
+
+export function normalizeSubjects(list: string[]): string[] {
+  const customs: string[] = [];
+  for (const name of list) {
+    const trimmed = name.trim().replace(/\s+/g, " ");
+    if (!trimmed || isRetiredSubject(trimmed)) continue;
+    const exists =
+      DEFAULT_SUBJECTS.some((subject) => subject.toLowerCase() === trimmed.toLowerCase()) ||
+      customs.some((subject) => subject.toLowerCase() === trimmed.toLowerCase());
+    if (!exists) customs.push(trimmed);
+  }
+  customs.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+  return [...DEFAULT_SUBJECTS, ...customs];
+}
+
+export function normalizeStore(input: unknown): Store | null {
+  if (!input || typeof input !== "object") return null;
+  const raw = input as Partial<Store>;
+  if (!Array.isArray(raw.lessons)) return null;
+  const lessons = raw.lessons.filter(isLesson).map((lesson) => ({
+    ...lesson,
+    student: lesson.student.trim().replace(/\s+/g, " "),
+    subject: lesson.subject.trim().replace(/\s+/g, " "),
+  }));
+  const students = sortNames(
+    (Array.isArray(raw.students) ? raw.students : [])
+      .filter((name): name is string => typeof name === "string")
+      .map((name) => name.trim().replace(/\s+/g, " "))
+      .filter(Boolean),
+  );
+  for (const lesson of lessons) {
+    if (!students.some((name) => name.toLowerCase() === lesson.student.toLowerCase())) {
+      students.push(lesson.student);
+    }
+  }
+  const subjects = normalizeSubjects([
+    ...DEFAULT_SUBJECTS,
+    ...(Array.isArray(raw.subjects) ? raw.subjects.filter((name): name is string => typeof name === "string") : []),
+    ...lessons.map((lesson) => lesson.subject),
+  ]);
+  for (const lesson of lessons) {
+    if (isRetiredSubject(lesson.subject) && !subjects.some((subject) => subject.toLowerCase() === lesson.subject.toLowerCase())) {
+      subjects.push(lesson.subject);
+    }
+  }
+  const lastSubject =
+    typeof raw.lastSubject === "string" && subjects.some((subject) => subject === raw.lastSubject)
+      ? raw.lastSubject
+      : null;
+  return {
+    version: 1,
+    lessons,
+    students: sortNames(students),
+    subjects,
+    lastSubject,
+  };
+}
+
+function sortNames(list: string[]): string[] {
+  const unique: string[] = [];
+  for (const name of list) {
+    if (!unique.some((item) => item.toLowerCase() === name.toLowerCase())) unique.push(name);
+  }
+  return unique.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+}
+
+export function loadStore(): Store {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return emptyStore();
+    return normalizeStore(JSON.parse(raw)) ?? emptyStore();
+  } catch {
+    return emptyStore();
+  }
+}
+
+export function saveStore(store: Store) {
+  localStorage.setItem(KEY, JSON.stringify(store));
+}
+
+export function storeToJson(store: Store): string {
+  return JSON.stringify(store, null, 2);
+}
