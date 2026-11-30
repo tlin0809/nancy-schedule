@@ -1030,8 +1030,8 @@ button:disabled {
 }
 
 .loc-toggle__btn.is-visit.is-on {
-  border-color: var(--dark);
-  background: var(--dark);
+  border-color: #6e8ca0;
+  background: #6e8ca0;
   color: var(--cream);
   box-shadow: none;
 }

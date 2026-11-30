@@ -35,7 +35,7 @@ export function CalendarIcon() {
 export function BrandMark() {
   return (
     <svg className="brand__mark" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="8" fill="#38240D" />
+      <rect width="32" height="32" rx="8" fill="#D4A017" />
       <rect x="6" y="9" width="20" height="16" rx="2" fill="#FDFBD4" />
       <rect x="6" y="9" width="20" height="5" fill="#C05800" />
       <rect x="11" y="6" width="2.2" height="5" rx="1" fill="#FDFBD4" />
