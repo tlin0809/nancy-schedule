@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 import { MiniCalendar } from "./MiniCalendar";
-import { DEFAULT_SUBJECTS, LOCATIONS, type Draft, type Lesson, type LocationMode } from "../types";
+import { DEFAULT_SUBJECTS, LOCATIONS, REPEAT_OPTIONS, type Draft, type Lesson, type LocationMode, type RepeatMode } from "../types";
 import { startOfMonthISO, todayISO } from "../dates";
 import { subjectColor } from "../colors";
 import { lessonLabel, overlaps } from "../schedule";
@@ -53,6 +53,7 @@ export function Composer({
   const [start, setStart] = useState(initial.start);
   const [end, setEnd] = useState(initial.end);
   const [location, setLocation] = useState<LocationMode>(initial.location);
+  const [repeat, setRepeat] = useState<RepeatMode>(initial.repeat);
   const [calMonth, setCalMonth] = useState(() => startOfMonthISO(initial.date));
   const [adding, setAdding] = useState(false);
   const [draftSubject, setDraftSubject] = useState("");
@@ -104,7 +105,7 @@ export function Composer({
     event.preventDefault();
     setAttempted(true);
     if (!student.trim() || !subject || toMinutes(end) <= toMinutes(start)) return;
-    onSave({ student, subject, date, start, end, location });
+    onSave({ student, subject, date, start, end, location, repeat });
   }
 
   return (
@@ -276,6 +277,18 @@ export function Composer({
                 </button>
               );
             })}
+          </div>
+          <div className="time-row repeat-row">
+            <label>
+              <span>Repeat</span>
+              <select value={repeat} onChange={(event) => setRepeat(event.target.value as RepeatMode)} aria-label="Repeat">
+                {REPEAT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
         </section>
 

@@ -1002,6 +1002,11 @@ button:disabled {
   font-weight: 650;
 }
 
+.time-row.repeat-row {
+  grid-template-columns: 1fr;
+  margin-top: 12px;
+}
+
 .loc-toggle {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -1,5 +1,8 @@
-import type { Draft, Lesson } from "./types";
+import type { Draft, Lesson, RepeatMode } from "./types";
+import { addDaysISO } from "./dates";
 import { DAY_LAST_END, formatRange, toMinutes } from "./time";
+
+const REPEAT_SPAN_DAYS = 49;
 
 export function compareLessons(a: Lesson, b: Lesson): number {
   const byStart = a.start.localeCompare(b.start);
@@ -35,6 +38,15 @@ function minutesToTime(total: number): string {
   const hours = Math.floor(total / 60);
   const minutes = total % 60;
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+}
+
+export function repeatDates(start: string, repeat: RepeatMode): string[] {
+  if (repeat === "never") return [start];
+  const step = repeat === "1" ? 7 : 14;
+  const last = addDaysISO(start, REPEAT_SPAN_DAYS);
+  const dates: string[] = [];
+  for (let date = start; date <= last; date = addDaysISO(date, step)) dates.push(date);
+  return dates;
 }
 
 export function canonicalName(existing: string[], name: string): string {

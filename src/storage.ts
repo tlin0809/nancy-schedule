@@ -1,4 +1,4 @@
-import { DEFAULT_SUBJECTS, type Lesson, type LocationMode, type Store } from "./types";
+import { DEFAULT_SUBJECTS, type Lesson, type LocationMode, type RepeatMode, type Store } from "./types";
 import { isValidDate } from "./dates";
 import { isValidTime, toMinutes } from "./time";
 
@@ -21,6 +21,14 @@ function emptyStore(): Store {
 
 function isLocation(value: unknown): value is LocationMode {
   return value === "在家" || value === "上門";
+}
+
+function repeatMode(value: unknown): RepeatMode {
+  return value === "1" || value === "2" ? value : "never";
+}
+
+function seriesId(value: unknown): string | null {
+  return typeof value === "string" && value.length > 0 ? value : null;
 }
 
 function isLesson(value: unknown): value is Lesson {
@@ -66,6 +74,8 @@ export function normalizeStore(input: unknown): Store | null {
     ...lesson,
     student: lesson.student.trim().replace(/\s+/g, " "),
     subject: lesson.subject.trim().replace(/\s+/g, " "),
+    repeat: repeatMode(lesson.repeat),
+    seriesId: seriesId(lesson.seriesId),
   }));
   const students = sortNames(
     (Array.isArray(raw.students) ? raw.students : [])

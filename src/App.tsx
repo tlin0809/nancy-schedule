@@ -19,7 +19,7 @@ import { Rail } from "./components/Rail";
 import { WeekView } from "./components/WeekView";
 import { BrandMark, CalendarIcon, Chevron, PlusIcon } from "./components/icons";
 import { addDaysISO, addMonthsISO, formatDayTitle, formatMonthYear, formatShort, formatWeekTitle, startOfMonthISO, todayISO } from "./dates";
-import { canonicalName, lessonLabel, shiftLesson } from "./schedule";
+import { canonicalName, lessonLabel, repeatDates, shiftLesson } from "./schedule";
 import { normalizeSubjects, saveStore, loadStore } from "./storage";
 import { formatRange } from "./time";
 import { DEFAULT_SUBJECTS, type CalendarView, type Draft, type Lesson, type Store } from "./types";
@@ -36,7 +36,7 @@ function upsertName(list: string[], name: string): string[] {
 }
 
 function blankDraft(date: string, subject: string): Draft {
-  return { student: "", subject, date, start: "14:00", end: "15:00", location: "在家" };
+  return { student: "", subject, date, start: "14:00", end: "15:00", location: "在家", repeat: "never" };
 }
 
 export function App() {
@@ -136,6 +136,7 @@ export function App() {
         start: lesson.start,
         end: lesson.end,
         location: lesson.location,
+        repeat: lesson.repeat,
       },
     });
   }
@@ -149,6 +150,9 @@ export function App() {
 
   function saveDraft(draft: Draft, lessonId?: string) {
     const student = canonicalName(data.students, draft.student);
+    const existing = lessonId ? data.lessons.find((item) => item.id === lessonId) : undefined;
+    const turningOn = draft.repeat !== "never" && !existing?.seriesId;
+    const seriesId = draft.repeat === "never" ? null : existing?.seriesId ?? crypto.randomUUID();
     const lesson: Lesson = {
       id: lessonId ?? crypto.randomUUID(),
       student,
@@ -157,15 +161,29 @@ export function App() {
       start: draft.start,
       end: draft.end,
       location: draft.location,
+      repeat: draft.repeat,
+      seriesId,
     };
-    setData((current) => ({
-      ...current,
-      lessons: lessonId
+    const cutoff = existing?.date ?? lesson.date;
+    setData((current) => {
+      let lessons = lessonId
         ? current.lessons.map((item) => (item.id === lessonId ? lesson : item))
-        : [...current.lessons, lesson],
-      students: upsertName(current.students, student),
-      lastSubject: draft.subject,
-    }));
+        : [...current.lessons, lesson];
+      if (draft.repeat === "never" && existing?.seriesId) {
+        lessons = lessons.filter((item) => item.id === lesson.id || item.seriesId !== existing.seriesId || item.date <= cutoff);
+      } else if (turningOn) {
+        const copies = repeatDates(lesson.date, draft.repeat)
+          .filter((date) => date !== lesson.date)
+          .map((date) => ({ ...lesson, id: crypto.randomUUID(), date }));
+        lessons = [...lessons, ...copies];
+      }
+      return {
+        ...current,
+        lessons,
+        students: upsertName(current.students, student),
+        lastSubject: draft.subject,
+      };
+    });
     setJustSavedId(lesson.id);
     setFocus(lesson.date);
     if (!lessonId) setView("week");
