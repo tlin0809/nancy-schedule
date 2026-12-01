@@ -8,12 +8,12 @@ import { cx } from "../cx";
 import { PencilIcon } from "./icons";
 
 function StudentNames({ students }: { students: string[] }) {
+  if (students.length === 0) return null;
+  const label = students.join(", ");
   return (
-    <ul className="lesson-card__students" title={students.join(", ")}>
-      {students.map((name) => (
-        <li key={name}>{name}</li>
-      ))}
-    </ul>
+    <p className="lesson-card__names" title={label}>
+      <span className="lesson-card__mark">{label}</span>
+    </p>
   );
 }
 

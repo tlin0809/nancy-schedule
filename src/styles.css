@@ -682,8 +682,8 @@ button:disabled {
 .lesson-card__time,
 .lesson-card__meta {
   margin: 0;
-  font-size: 14px;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 500;
   line-height: 1.35;
 }
 
@@ -717,31 +717,30 @@ button:disabled {
   white-space: nowrap;
 }
 
-.lesson-card__students {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 0.5em;
-  margin: 2px 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 14px;
+.lesson-card__names {
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: 18px;
   font-weight: 700;
   line-height: 1.35;
 }
 
-.lesson-card__students li {
-  max-width: 100%;
-  overflow-wrap: anywhere;
+.lesson-card__mark {
+  background: color-mix(in srgb, var(--subject, var(--accent)) 18%, var(--paper));
+  border-radius: 3px;
+  padding: 0 4px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
-.lesson-card--compact .lesson-card__students {
+.lesson-card--compact .lesson-card__names {
+  margin-top: 2px;
   font-size: 12px;
-  max-height: 2.7em;
-  overflow: hidden;
+  line-height: 1.35;
 }
 
 .lesson-card__time {
-  font-weight: 700;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -753,9 +752,11 @@ button:disabled {
 
 .lesson-card__subject {
   display: block;
-  margin-top: 2px;
+  margin-top: 4px;
   color: var(--subject, var(--accent));
+  font-size: 16px;
   font-weight: 700;
+  line-height: 1.25;
 }
 
 .lesson-card__loc {
