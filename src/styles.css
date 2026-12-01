@@ -937,7 +937,13 @@ button:disabled {
   margin-top: 16px;
 }
 
-.field h3 {
+.field + .field {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.field__title {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -945,7 +951,7 @@ button:disabled {
   font-size: 14px;
 }
 
-.field h3 span {
+.field__title span {
   width: 22px;
   height: 22px;
   border-radius: 50%;
@@ -1149,7 +1155,13 @@ button:disabled {
   color: var(--muted);
 }
 
-.time-row select {
+.time-row:not(.repeat-row) select {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.time-row.repeat-row select {
   color: var(--ink);
   font-weight: 650;
 }

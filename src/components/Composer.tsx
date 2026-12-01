@@ -228,7 +228,7 @@ export function Composer({
         </header>
 
         <section className="field">
-          <h3><span>1</span>Students</h3>
+          <h3 className="field__title"><span>1</span>Students</h3>
           <div className="student-add">
             <input
               ref={studentRef}
@@ -298,7 +298,7 @@ export function Composer({
         </section>
 
         <section className="field">
-          <h3><span>2</span>Subject</h3>
+          <h3 className="field__title"><span>2</span>Subject</h3>
           <div className="chip-list">
             {subjects.map((name) => {
               const custom = !DEFAULT_SUBJECTS.some((item) => item === name);
@@ -351,7 +351,7 @@ export function Composer({
         </section>
 
         <section className="field">
-          <h3><span>3</span>Date</h3>
+          <h3 className="field__title"><span>3</span>Date</h3>
           <MiniCalendar
             size="lg"
             month={calMonth}
@@ -367,7 +367,7 @@ export function Composer({
         </section>
 
         <section className="field">
-          <h3><span>4</span>Time</h3>
+          <h3 className="field__title"><span>4</span>Time</h3>
           <div className="time-row">
             <label>
               <span>Start</span>
@@ -423,7 +423,7 @@ export function Composer({
         </section>
 
         <section className="field">
-          <h3><span>5</span>Location</h3>
+          <h3 className="field__title"><span>5</span>Location</h3>
           <div className="loc-toggle" role="radiogroup" aria-label="Location">
             {LOCATIONS.map((item) => (
               <button
