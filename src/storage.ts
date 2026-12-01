@@ -1,5 +1,6 @@
 import { DEFAULT_SUBJECTS, type Lesson, type LocationMode, type RepeatMode, type Store } from "./types";
 import { isValidDate } from "./dates";
+import { canonicalNames, formatStudents, parseStudentNames } from "./schedule";
 import { isValidTime, toMinutes } from "./time";
 
 const KEY = "nancys-schedule-v1";
@@ -31,25 +32,53 @@ function seriesId(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
 }
 
-function isLesson(value: unknown): value is Lesson {
-  if (!value || typeof value !== "object") return false;
+function lessonStudents(raw: Record<string, unknown>): string[] {
+  if (Array.isArray(raw.students)) {
+    const listed = canonicalNames(
+      [],
+      raw.students
+        .filter((item): item is string => typeof item === "string")
+        .map((item) => item.trim().replace(/\s+/g, " "))
+        .filter(Boolean),
+    );
+    if (listed.length > 0) return listed;
+  }
+  if (typeof raw.student === "string") return canonicalNames([], parseStudentNames(raw.student));
+  return [];
+}
+
+function readLesson(value: unknown): Lesson | null {
+  if (!value || typeof value !== "object") return null;
   const lesson = value as Record<string, unknown>;
-  return (
-    typeof lesson.id === "string" &&
-    lesson.id.length > 0 &&
-    typeof lesson.student === "string" &&
-    lesson.student.trim().length > 0 &&
-    typeof lesson.subject === "string" &&
-    lesson.subject.trim().length > 0 &&
-    typeof lesson.date === "string" &&
-    isValidDate(lesson.date) &&
-    typeof lesson.start === "string" &&
-    isValidTime(lesson.start) &&
-    typeof lesson.end === "string" &&
-    isValidTime(lesson.end) &&
-    toMinutes(lesson.start) < toMinutes(lesson.end) &&
-    isLocation(lesson.location)
-  );
+  const students = lessonStudents(lesson);
+  if (
+    typeof lesson.id !== "string" ||
+    lesson.id.length === 0 ||
+    students.length === 0 ||
+    typeof lesson.subject !== "string" ||
+    lesson.subject.trim().length === 0 ||
+    typeof lesson.date !== "string" ||
+    !isValidDate(lesson.date) ||
+    typeof lesson.start !== "string" ||
+    !isValidTime(lesson.start) ||
+    typeof lesson.end !== "string" ||
+    !isValidTime(lesson.end) ||
+    toMinutes(lesson.start) >= toMinutes(lesson.end) ||
+    !isLocation(lesson.location)
+  ) {
+    return null;
+  }
+  return {
+    id: lesson.id,
+    students,
+    subject: lesson.subject.trim().replace(/\s+/g, " "),
+    date: lesson.date,
+    start: lesson.start,
+    end: lesson.end,
+    location: lesson.location,
+    repeat: repeatMode(lesson.repeat),
+    seriesId: seriesId(lesson.seriesId),
+  };
 }
 
 export function normalizeSubjects(list: string[]): string[] {
@@ -70,24 +99,11 @@ export function normalizeStore(input: unknown): Store | null {
   if (!input || typeof input !== "object") return null;
   const raw = input as Partial<Store>;
   if (!Array.isArray(raw.lessons)) return null;
-  const lessons = raw.lessons.filter(isLesson).map((lesson) => ({
-    ...lesson,
-    student: lesson.student.trim().replace(/\s+/g, " "),
-    subject: lesson.subject.trim().replace(/\s+/g, " "),
-    repeat: repeatMode(lesson.repeat),
-    seriesId: seriesId(lesson.seriesId),
-  }));
-  const students = sortNames(
-    (Array.isArray(raw.students) ? raw.students : [])
-      .filter((name): name is string => typeof name === "string")
-      .map((name) => name.trim().replace(/\s+/g, " "))
-      .filter(Boolean),
-  );
-  for (const lesson of lessons) {
-    if (!students.some((name) => name.toLowerCase() === lesson.student.toLowerCase())) {
-      students.push(lesson.student);
-    }
-  }
+  const lessons = raw.lessons.map(readLesson).filter((lesson): lesson is Lesson => lesson !== null);
+  const roster = (Array.isArray(raw.students) ? raw.students : [])
+    .filter((name): name is string => typeof name === "string")
+    .flatMap((name) => parseStudentNames(name));
+  const students = sortNames([...roster, ...lessons.flatMap((lesson) => lesson.students)]);
   const subjects = normalizeSubjects([
     ...DEFAULT_SUBJECTS,
     ...(Array.isArray(raw.subjects) ? raw.subjects.filter((name): name is string => typeof name === "string") : []),
@@ -129,10 +145,20 @@ export function loadStore(): Store {
   }
 }
 
+function persistable(store: Store) {
+  return {
+    ...store,
+    lessons: store.lessons.map((lesson) => ({
+      ...lesson,
+      student: formatStudents(lesson.students),
+    })),
+  };
+}
+
 export function saveStore(store: Store) {
-  localStorage.setItem(KEY, JSON.stringify(store));
+  localStorage.setItem(KEY, JSON.stringify(persistable(store)));
 }
 
 export function storeToJson(store: Store): string {
-  return JSON.stringify(store, null, 2);
+  return JSON.stringify(persistable(store), null, 2);
 }

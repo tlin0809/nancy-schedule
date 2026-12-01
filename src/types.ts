@@ -16,7 +16,7 @@ export type CalendarView = "day" | "week" | "month";
 
 export interface Lesson {
   id: string;
-  student: string;
+  students: string[];
   subject: string;
   date: string;
   start: string;
@@ -27,7 +27,7 @@ export interface Lesson {
 }
 
 export interface Draft {
-  student: string;
+  students: string[];
   subject: string;
   date: string;
   start: string;

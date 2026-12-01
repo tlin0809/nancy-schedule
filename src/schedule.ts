@@ -9,7 +9,7 @@ export function compareLessons(a: Lesson, b: Lesson): number {
   if (byStart !== 0) return byStart;
   const byEnd = a.end.localeCompare(b.end);
   if (byEnd !== 0) return byEnd;
-  return a.student.localeCompare(b.student, undefined, { sensitivity: "base" });
+  return formatStudents(a.students).localeCompare(formatStudents(b.students), undefined, { sensitivity: "base" });
 }
 
 export function lessonsOn(lessons: Lesson[], iso: string): Lesson[] {
@@ -69,8 +69,32 @@ export function placeLessons(lessons: Lesson[]): Map<string, LessonPlacement> {
   return placed;
 }
 
-export function lessonLabel(lesson: Pick<Lesson, "start" | "end" | "student" | "subject">): string {
-  return `${formatRange(lesson.start, lesson.end)} | ${lesson.student} | ${lesson.subject}`;
+export function formatStudents(students: readonly string[]): string {
+  return students.join(", ");
+}
+
+export function parseStudentNames(value: string): string[] {
+  return value
+    .split(/[,，、]/)
+    .map((part) => part.trim().replace(/\s+/g, " "))
+    .filter(Boolean);
+}
+
+export function canonicalNames(known: readonly string[], incoming: readonly string[]): string[] {
+  const result: string[] = [];
+  const pool = [...known];
+  for (const name of incoming) {
+    const canon = canonicalName(pool, name);
+    if (!canon) continue;
+    if (result.some((item) => item.toLowerCase() === canon.toLowerCase())) continue;
+    result.push(canon);
+    pool.push(canon);
+  }
+  return result;
+}
+
+export function lessonLabel(lesson: Pick<Lesson, "start" | "end" | "students" | "subject">): string {
+  return `${formatRange(lesson.start, lesson.end)} | ${formatStudents(lesson.students)} | ${lesson.subject}`;
 }
 
 export function overlaps(draft: Pick<Draft, "date" | "start" | "end">, lesson: Lesson, ignoreId?: string): boolean {

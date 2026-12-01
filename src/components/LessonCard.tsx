@@ -2,24 +2,39 @@ import type { CSSProperties, KeyboardEvent } from "react";
 import { useDraggable } from "@dnd-kit/core";
 import { subjectColor } from "../colors";
 import { lessonLabel, type LessonPlacement } from "../schedule";
+import { formatRange } from "../time";
 import type { Lesson } from "../types";
 import { cx } from "../cx";
 import { PencilIcon } from "./icons";
 
+function StudentNames({ students }: { students: string[] }) {
+  return (
+    <ul className="lesson-card__students" title={students.join(", ")}>
+      {students.map((name) => (
+        <li key={name}>{name}</li>
+      ))}
+    </ul>
+  );
+}
+
 function LessonBody({ lesson, compact }: { lesson: Lesson; compact?: boolean }) {
-  const label = lessonLabel(lesson);
+  const range = formatRange(lesson.start, lesson.end);
   if (compact) {
-    return <p className="lesson-card__line">{label}</p>;
+    return (
+      <>
+        <p className="lesson-card__line">
+          <span className="lesson-card__time">{range}</span>
+          <span className="lesson-card__subject">{lesson.subject}</span>
+        </p>
+        <StudentNames students={lesson.students} />
+      </>
+    );
   }
-  const range = label.split(" | ")[0];
   return (
     <>
       <p className="lesson-card__time">{range}</p>
-      <p className="lesson-card__meta">
-        <span className="lesson-card__student">{lesson.student}</span>
-        <span className="lesson-card__pipe"> | </span>
-        <span className="lesson-card__subject">{lesson.subject}</span>
-      </p>
+      <StudentNames students={lesson.students} />
+      <p className="lesson-card__subject">{lesson.subject}</p>
       <p className={cx("lesson-card__loc", lesson.location === "上門" && "is-visit")}>{lesson.location}</p>
     </>
   );
@@ -124,7 +139,7 @@ export function LessonCard({
       <button
         type="button"
         className="lesson-wrap__edit"
-        aria-label={`Edit ${lesson.student}`}
+        aria-label={`Edit ${lesson.students.join(", ")}`}
         onClick={() => onEdit(lesson)}
       >
         <PencilIcon />

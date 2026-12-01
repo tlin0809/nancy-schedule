@@ -316,9 +316,8 @@ button:disabled {
   min-height: 0;
   overflow: auto;
   display: grid;
-  grid-template-columns: 72px repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   grid-template-rows: minmax(100%, max-content);
-  --slot-h: 68px;
 }
 
 .day-column {
@@ -353,9 +352,7 @@ button:disabled {
   align-items: flex-start;
   justify-content: space-between;
   gap: 4px;
-  height: 76px;
-  min-height: 76px;
-  flex: none;
+  min-height: 62px;
   padding: 8px 8px 6px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
@@ -417,53 +414,9 @@ button:disabled {
   padding: 6px;
 }
 
-.day-column__body.is-clock {
-  position: relative;
-  display: block;
-  flex: none;
-  height: calc(var(--rows) * var(--slot-h));
-  padding: 0;
-  gap: 0;
-}
-
-.day-column__body.is-clock .drop-hint {
-  position: absolute;
-  top: 8px;
-  left: 6px;
-  right: 6px;
-  z-index: 2;
-}
-
-.week-scale {
-  position: sticky;
-  left: 0;
-  z-index: 4;
-  background: var(--surface);
-  border-right: 1px solid var(--line);
-}
-
-.week-scale__head {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  height: 76px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
-}
-
-.week-scale__slot {
-  height: var(--slot-h);
-  padding: 4px 6px 0 0;
-  text-align: right;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  border-top: 1px solid var(--line);
-}
-
-.week-scale__slot.is-hour {
-  border-top-color: var(--line-strong);
+.day-column__body .lesson-wrap,
+.day-column__body .lesson-card {
+  width: 100%;
 }
 
 .drop-hint {
@@ -739,11 +692,52 @@ button:disabled {
 }
 
 .lesson-card--compact .lesson-card__line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
   font-size: 12px;
   font-weight: 700;
-  white-space: nowrap;
+}
+
+.lesson-card--compact .lesson-card__time,
+.lesson-card--compact .lesson-card__subject {
+  font-size: 11px;
+  margin: 0;
+}
+
+.lesson-card--compact .lesson-card__time {
+  flex: none;
+}
+
+.lesson-card--compact .lesson-card__subject {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lesson-card__students {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5em;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.lesson-card__students li {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.lesson-card--compact .lesson-card__students {
+  font-size: 12px;
+  max-height: 2.7em;
+  overflow: hidden;
 }
 
 .lesson-card__time {
@@ -758,6 +752,8 @@ button:disabled {
 }
 
 .lesson-card__subject {
+  display: block;
+  margin-top: 2px;
   color: var(--subject, var(--accent));
   font-weight: 700;
 }
@@ -960,11 +956,12 @@ button:disabled {
   font-size: 12px;
 }
 
-.student-field {
-  position: relative;
+.student-add {
+  display: flex;
+  gap: 8px;
 }
 
-.student-field input,
+.student-add input,
 .time-row select,
 .subject-add input {
   width: 100%;
@@ -975,20 +972,9 @@ button:disabled {
   padding: 0 12px;
 }
 
-.student-field input {
-  padding-right: 42px;
-}
-
-.student-field__clear {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 36px;
-  height: 36px;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: 22px;
+.student-add input {
+  flex: 1;
+  min-width: 0;
 }
 
 .field-error {
@@ -1011,6 +997,10 @@ button:disabled {
   overflow: auto;
 }
 
+.chip-list--picked {
+  max-height: none;
+}
+
 .chip {
   display: inline-flex;
   align-items: center;
@@ -1020,12 +1010,18 @@ button:disabled {
   background: var(--surface);
 }
 
-.chip button {
+.chip button,
+.chip__name {
   border: 0;
   background: transparent;
   min-height: 40px;
   padding: 0 12px;
   font-weight: 700;
+}
+
+.chip__name {
+  display: inline-flex;
+  align-items: center;
 }
 
 .chip--subject:not(.is-on) > button:first-child {
@@ -1038,7 +1034,8 @@ button:disabled {
   color: var(--cream);
 }
 
-.chip.is-on button {
+.chip.is-on button,
+.chip.is-on .chip__name {
   color: var(--cream);
 }
 
@@ -1067,6 +1064,7 @@ button:disabled {
 }
 
 .subject-add button,
+.student-add button,
 .duration {
   min-height: 40px;
   padding: 0 12px;
@@ -1256,7 +1254,7 @@ button:disabled {
 
 @media (max-width: 760px) {
   .week {
-    grid-template-columns: 56px repeat(7, minmax(160px, 1fr));
+    grid-template-columns: repeat(7, minmax(176px, 1fr));
   }
 
   .month {

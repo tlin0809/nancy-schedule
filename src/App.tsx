@@ -19,7 +19,7 @@ import { Rail } from "./components/Rail";
 import { WeekView } from "./components/WeekView";
 import { BrandMark, CalendarIcon, Chevron, PlusIcon } from "./components/icons";
 import { addDaysISO, addMonthsISO, formatDayTitle, formatMonthYear, formatShort, formatWeekTitle, startOfMonthISO, todayISO } from "./dates";
-import { canonicalName, lessonLabel, repeatDates, shiftLesson } from "./schedule";
+import { canonicalNames, formatStudents, lessonLabel, repeatDates, shiftLesson } from "./schedule";
 import { normalizeSubjects, saveStore, loadStore } from "./storage";
 import { formatRange } from "./time";
 import { DEFAULT_SUBJECTS, type CalendarView, type Draft, type Lesson, type Store } from "./types";
@@ -36,7 +36,7 @@ function upsertName(list: string[], name: string): string[] {
 }
 
 function blankDraft(date: string, subject: string): Draft {
-  return { student: "", subject, date, start: "14:00", end: "15:00", location: "在家", repeat: "never" };
+  return { students: [], subject, date, start: "14:00", end: "15:00", location: "在家", repeat: "never" };
 }
 
 export function App() {
@@ -130,7 +130,7 @@ export function App() {
       lessonId: lesson.id,
       key: Date.now(),
       draft: {
-        student: lesson.student,
+        students: lesson.students,
         subject: lesson.subject,
         date: lesson.date,
         start: lesson.start,
@@ -149,13 +149,14 @@ export function App() {
   }
 
   function saveDraft(draft: Draft, lessonId?: string) {
-    const student = canonicalName(data.students, draft.student);
+    const students = canonicalNames(data.students, draft.students);
+    if (students.length === 0) return;
     const existing = lessonId ? data.lessons.find((item) => item.id === lessonId) : undefined;
     const turningOn = draft.repeat !== "never" && !existing?.seriesId;
     const seriesId = draft.repeat === "never" ? null : existing?.seriesId ?? crypto.randomUUID();
     const lesson: Lesson = {
       id: lessonId ?? crypto.randomUUID(),
-      student,
+      students,
       subject: draft.subject,
       date: draft.date,
       start: draft.start,
@@ -180,7 +181,7 @@ export function App() {
       return {
         ...current,
         lessons,
-        students: upsertName(current.students, student),
+        students: students.reduce((list, name) => upsertName(list, name), current.students),
         lastSubject: draft.subject,
       };
     });
@@ -195,7 +196,7 @@ export function App() {
     const lesson = data.lessons.find((item) => item.id === id);
     setData((current) => ({ ...current, lessons: current.lessons.filter((item) => item.id !== id) }));
     setComposer(null);
-    setToast(lesson ? `Deleted ${lesson.student}'s class.` : "Class deleted.");
+    setToast(lesson ? `Deleted the class for ${formatStudents(lesson.students)}.` : "Class deleted.");
   }
 
   function addSubject(name: string): string | null {
@@ -221,7 +222,7 @@ export function App() {
   }
 
   function removeStudent(name: string) {
-    if (data.lessons.some((lesson) => lesson.student === name)) return;
+    if (data.lessons.some((lesson) => lesson.students.some((student) => student.toLowerCase() === name.toLowerCase()))) return;
     setData((current) => ({ ...current, students: current.students.filter((student) => student !== name) }));
   }
 
@@ -240,7 +241,7 @@ export function App() {
       if (date === lesson.date) return;
       replaceLesson({ ...lesson, date });
       setFocus(date);
-      setToast(`Moved ${lesson.student} to ${formatShort(date)}.`);
+      setToast(`Moved ${formatStudents(lesson.students)} to ${formatShort(date)}.`);
       return;
     }
     if (overId.startsWith("time:")) {
@@ -252,7 +253,7 @@ export function App() {
       }
       if (next.start === lesson.start) return;
       replaceLesson(next);
-      setToast(`Moved ${lesson.student} to ${formatRange(next.start, next.end)}.`);
+      setToast(`Moved ${formatStudents(lesson.students)} to ${formatRange(next.start, next.end)}.`);
     }
   }
 

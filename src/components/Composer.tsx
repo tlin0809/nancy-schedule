@@ -4,7 +4,7 @@ import { MiniCalendar } from "./MiniCalendar";
 import { DEFAULT_SUBJECTS, LOCATIONS, REPEAT_OPTIONS, type Draft, type Lesson, type LocationMode, type RepeatMode } from "../types";
 import { startOfMonthISO, todayISO } from "../dates";
 import { subjectColor } from "../colors";
-import { lessonLabel, overlaps } from "../schedule";
+import { canonicalNames, formatStudents, lessonLabel, overlaps, parseStudentNames } from "../schedule";
 import { DAY_LAST_END, DAY_LAST_START, DAY_START, formatTimeLabel, fromMinutes, timeChoices, toMinutes } from "../time";
 import { cx } from "../cx";
 
@@ -47,7 +47,8 @@ export function Composer({
   onSave: (draft: Draft) => void;
   onDelete?: () => void;
 }) {
-  const [student, setStudent] = useState(initial.student);
+  const [picked, setPicked] = useState(initial.students);
+  const [query, setQuery] = useState("");
   const [subject, setSubject] = useState(initial.subject);
   const [date, setDate] = useState(initial.date);
   const [start, setStart] = useState(initial.start);
@@ -63,8 +64,8 @@ export function Composer({
   const today = todayISO();
 
   useEffect(() => {
-    if (students.length === 0) studentRef.current?.focus();
-  }, [students.length]);
+    if (students.length === 0 && initial.students.length === 0) studentRef.current?.focus();
+  }, [students.length, initial.students.length]);
 
   useEffect(() => {
     if (!confirmDelete) return;
@@ -73,14 +74,22 @@ export function Composer({
   }, [confirmDelete]);
 
   const marked = useMemo(() => new Set(lessons.map((lesson) => lesson.date)), [lessons]);
-  const query = student.trim().toLowerCase();
-  const visibleStudents = students.filter((name) => name.toLowerCase().includes(query));
-  const isNewStudent =
-    student.trim().length > 0 && !students.some((name) => name.toLowerCase() === student.trim().toLowerCase());
+  const typed = parseStudentNames(query);
+  const needle = query.trim().toLowerCase();
+  const choices = students.filter((name) => {
+    if (picked.some((item) => item.toLowerCase() === name.toLowerCase())) return false;
+    return needle.length === 0 || name.toLowerCase().includes(needle);
+  });
+  const pendingNew = typed.filter(
+    (part) =>
+      !students.some((name) => name.toLowerCase() === part.toLowerCase()) &&
+      !picked.some((name) => name.toLowerCase() === part.toLowerCase()),
+  );
   const starts = timeChoices(DAY_START, DAY_LAST_START, 15);
   const ends = timeChoices(Math.min(DAY_LAST_END, toMinutes(start) + 15), DAY_LAST_END, 15);
   const duration = toMinutes(end) - toMinutes(start);
-  const studentError = attempted && !student.trim() ? "Enter the student's name." : "";
+  const classStudents = canonicalNames(students, [...picked, ...typed]);
+  const studentError = attempted && classStudents.length === 0 ? "Add at least one student." : "";
   const subjectError = attempted && !subject ? "Choose a subject." : "";
   const clashes = lessons.filter((lesson) => overlaps({ date, start, end }, lesson, editingId));
 
@@ -101,11 +110,23 @@ export function Composer({
     setAdding(false);
   }
 
+  function addTyped() {
+    const incoming = parseStudentNames(query);
+    if (incoming.length === 0) return;
+    setPicked((current) => canonicalNames(students, [...current, ...incoming]));
+    setQuery("");
+  }
+
+  function removePicked(name: string) {
+    setPicked((current) => current.filter((item) => item.toLowerCase() !== name.toLowerCase()));
+  }
+
   function save(event: FormEvent) {
     event.preventDefault();
     setAttempted(true);
-    if (!student.trim() || !subject || toMinutes(end) <= toMinutes(start)) return;
-    onSave({ student, subject, date, start, end, location, repeat });
+    const nextStudents = canonicalNames(students, [...picked, ...parseStudentNames(query)]);
+    if (nextStudents.length === 0 || !subject || toMinutes(end) <= toMinutes(start)) return;
+    onSave({ students: nextStudents, subject, date, start, end, location, repeat });
   }
 
   return (
@@ -123,35 +144,58 @@ export function Composer({
         </header>
 
         <section className="field">
-          <h3><span>1</span>Student</h3>
-          <div className="student-field">
+          <h3><span>1</span>Students</h3>
+          <div className="student-add">
             <input
               ref={studentRef}
-              value={student}
-              onChange={(event) => setStudent(event.target.value)}
-              placeholder="Student name"
-              aria-label="Student name"
-              maxLength={80}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Add a student"
+              aria-label="Add a student"
+              maxLength={240}
               autoCapitalize="words"
               autoCorrect="off"
               autoComplete="off"
               spellCheck={false}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  addTyped();
+                }
+              }}
             />
-            {student ? (
-              <button type="button" className="student-field__clear" aria-label="Clear student" onClick={() => setStudent("")}>
-                ×
-              </button>
-            ) : null}
+            <button type="button" onClick={addTyped} disabled={typed.length === 0}>
+              Add
+            </button>
           </div>
           {studentError ? <p className="field-error">{studentError}</p> : null}
-          {isNewStudent ? <p className="field-note">New student — remembered after you add the class.</p> : null}
-          {visibleStudents.length > 0 ? (
+          {pendingNew.length > 0 ? (
+            <p className="field-note">
+              {pendingNew.length === 1 ? "New student" : "New students"} — remembered after you add the class.
+            </p>
+          ) : null}
+          {picked.length > 0 ? (
+            <div className="chip-list chip-list--picked" aria-label="Students in this class">
+              {picked.map((name) => (
+                <span key={name} className="chip is-on">
+                  <span className="chip__name">{name}</span>
+                  <button type="button" className="chip__x" aria-label={`Remove ${name} from this class`} onClick={() => removePicked(name)}>
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {choices.length > 0 ? (
             <div className="chip-list">
-              {visibleStudents.map((name) => {
-                const unused = !lessons.some((lesson) => lesson.student === name);
+              {choices.map((name) => {
+                const unused = !lessons.some((lesson) =>
+                  lesson.students.some((student) => student.toLowerCase() === name.toLowerCase()),
+                );
                 return (
-                  <span key={name} className={cx("chip", student === name && "is-on")}>
-                    <button type="button" onClick={() => setStudent(name)}>
+                  <span key={name} className="chip">
+                    <button type="button" onClick={() => setPicked((current) => canonicalNames(students, [...current, name]))}>
                       {name}
                     </button>
                     {unused ? (
@@ -311,16 +355,16 @@ export function Composer({
 
         {clashes.length > 0 ? (
           <p className="overlap">
-            Overlaps {clashes.map((lesson) => `${lesson.student} (${lessonLabel(lesson).split(" | ")[0]})`).join(", ")}. You can still save it.
+            Overlaps {clashes.map((lesson) => `${formatStudents(lesson.students)} (${lessonLabel(lesson).split(" | ")[0]})`).join("; ")}. You can still save it.
           </p>
         ) : null}
 
         <div className="preview">
           <span>On the calendar</span>
           <strong>
-            {student.trim() && subject
-              ? lessonLabel({ start, end, student: student.trim(), subject })
-              : "Student and subject will appear here."}
+            {classStudents.length > 0 && subject
+              ? lessonLabel({ start, end, students: classStudents, subject })
+              : "Students and subject will appear here."}
           </strong>
           <em>{location}</em>
         </div>
