@@ -1,4 +1,4 @@
-import type { CSSProperties, KeyboardEvent } from "react";
+import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from "react";
 import { useDraggable } from "@dnd-kit/core";
 import { subjectColor } from "../colors";
 import { lessonLabel, type LessonPlacement } from "../schedule";
@@ -88,12 +88,25 @@ export function LessonCard({
     id: `lesson:${lesson.id}`,
     data: { lessonId: lesson.id },
   });
+  const dragged = useRef(false);
+
+  useEffect(() => {
+    if (isDragging) dragged.current = true;
+  }, [isDragging]);
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.key === "Enter") {
       event.preventDefault();
       onEdit(lesson);
     }
+  }
+
+  function onClick() {
+    if (dragged.current) {
+      dragged.current = false;
+      return;
+    }
+    if (window.matchMedia("(pointer: coarse)").matches) onEdit(lesson);
   }
 
   const card = (
@@ -112,6 +125,7 @@ export function LessonCard({
       style={{ "--subject": subjectColor(lesson.subject) } as CSSProperties}
       data-lesson={lesson.id}
       aria-label={`${lessonLabel(lesson)}, ${lesson.location}. Drag to reschedule. Double-click to edit.`}
+      onClick={onClick}
       onDoubleClick={(event) => {
         event.stopPropagation();
         onEdit(lesson);

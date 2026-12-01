@@ -1358,9 +1358,17 @@ button:disabled {
 @media (pointer: coarse) {
   .lesson-card:not(.lesson-card--compact) {
     min-height: 64px;
+    padding-right: 10px;
   }
 
-  .lesson-wrap__edit,
+  .lesson-card__time {
+    white-space: normal;
+  }
+
+  .lesson-wrap__edit {
+    display: none;
+  }
+
   .day-head__add,
   .icon-button {
     width: 40px;
