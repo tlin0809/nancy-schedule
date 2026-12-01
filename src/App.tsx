@@ -178,10 +178,16 @@ export function App() {
           .map((date) => ({ ...lesson, id: crypto.randomUUID(), date }));
         lessons = [...lessons, ...copies];
       }
+      const keptOnThisClass = new Set((existing?.students ?? []).map((name) => name.toLowerCase()));
+      const remembered = draft.students.reduce((list, name) => {
+        if (list.some((item) => item.toLowerCase() === name.toLowerCase())) return list;
+        if (keptOnThisClass.has(name.toLowerCase())) return list;
+        return upsertName(list, name);
+      }, current.students);
       return {
         ...current,
         lessons,
-        students: students.reduce((list, name) => upsertName(list, name), current.students),
+        students: remembered,
         lastSubject: draft.subject,
       };
     });
@@ -222,8 +228,10 @@ export function App() {
   }
 
   function removeStudent(name: string) {
-    if (data.lessons.some((lesson) => lesson.students.some((student) => student.toLowerCase() === name.toLowerCase()))) return;
-    setData((current) => ({ ...current, students: current.students.filter((student) => student !== name) }));
+    setData((current) => ({
+      ...current,
+      students: current.students.filter((student) => student.toLowerCase() !== name.toLowerCase()),
+    }));
   }
 
   function onDragStart(event: DragStartEvent) {

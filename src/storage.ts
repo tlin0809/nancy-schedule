@@ -100,10 +100,10 @@ export function normalizeStore(input: unknown): Store | null {
   const raw = input as Partial<Store>;
   if (!Array.isArray(raw.lessons)) return null;
   const lessons = raw.lessons.map(readLesson).filter((lesson): lesson is Lesson => lesson !== null);
-  const roster = (Array.isArray(raw.students) ? raw.students : [])
-    .filter((name): name is string => typeof name === "string")
-    .flatMap((name) => parseStudentNames(name));
-  const students = sortNames([...roster, ...lessons.flatMap((lesson) => lesson.students)]);
+  const roster = Array.isArray(raw.students)
+    ? raw.students.filter((name): name is string => typeof name === "string").flatMap((name) => parseStudentNames(name))
+    : lessons.flatMap((lesson) => lesson.students);
+  const students = sortNames(roster);
   const subjects = normalizeSubjects([
     ...DEFAULT_SUBJECTS,
     ...(Array.isArray(raw.subjects) ? raw.subjects.filter((name): name is string => typeof name === "string") : []),

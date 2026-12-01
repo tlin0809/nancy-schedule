@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, FormEvent } from "react";
+import type { CSSProperties, FormEvent, MutableRefObject } from "react";
+import { DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import { MiniCalendar } from "./MiniCalendar";
+import { TrashIcon } from "./icons";
 import { DEFAULT_SUBJECTS, LOCATIONS, REPEAT_OPTIONS, type Draft, type Lesson, type LocationMode, type RepeatMode } from "../types";
 import { startOfMonthISO, todayISO } from "../dates";
 import { subjectColor } from "../colors";
@@ -18,6 +20,57 @@ const DURATIONS = [
 
 function subjectStyle(subject: string): CSSProperties {
   return { "--subject": subjectColor(subject) } as CSSProperties;
+}
+
+function MemoryChip({
+  name,
+  selected,
+  ignoreClick,
+  onToggle,
+}: {
+  name: string;
+  selected: boolean;
+  ignoreClick: MutableRefObject<boolean>;
+  onToggle: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `memory:${name}`,
+    data: { name },
+  });
+  return (
+    <span className={cx("chip", selected && "is-on", isDragging && "is-dragging")}>
+      <button
+        ref={setNodeRef}
+        type="button"
+        {...listeners}
+        {...attributes}
+        aria-pressed={selected}
+        onClick={() => {
+          if (ignoreClick.current) {
+            ignoreClick.current = false;
+            return;
+          }
+          onToggle();
+        }}
+      >
+        {name}
+      </button>
+      {selected ? (
+        <button type="button" className="chip__x" aria-label={`Remove ${name} from this class`} onClick={onToggle}>
+          ×
+        </button>
+      ) : null}
+    </span>
+  );
+}
+
+function StudentTrash({ hidden }: { hidden: boolean }) {
+  const { setNodeRef, isOver } = useDroppable({ id: "student-trash" });
+  return (
+    <div ref={setNodeRef} className={cx("student-trash", hidden && "is-hidden", isOver && "is-over")}>
+      <TrashIcon />
+    </div>
+  );
 }
 
 export function Composer({
@@ -60,7 +113,10 @@ export function Composer({
   const [draftSubject, setDraftSubject] = useState("");
   const [attempted, setAttempted] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [draggingStudent, setDraggingStudent] = useState<string | null>(null);
   const studentRef = useRef<HTMLInputElement>(null);
+  const ignoreStudentClick = useRef(false);
+  const memorySensors = useSensors(useSensor(PointerSensor, { activationConstraint: { delay: 420, tolerance: 8 } }));
   const today = todayISO();
 
   useEffect(() => {
@@ -76,10 +132,12 @@ export function Composer({
   const marked = useMemo(() => new Set(lessons.map((lesson) => lesson.date)), [lessons]);
   const typed = parseStudentNames(query);
   const needle = query.trim().toLowerCase();
-  const choices = students.filter((name) => {
-    if (picked.some((item) => item.toLowerCase() === name.toLowerCase())) return false;
-    return needle.length === 0 || name.toLowerCase().includes(needle);
-  });
+  const remembered = students.filter((name) => needle.length === 0 || name.toLowerCase().includes(needle));
+  const selectedOnly = picked.filter(
+    (name) =>
+      !students.some((item) => item.toLowerCase() === name.toLowerCase()) &&
+      (needle.length === 0 || name.toLowerCase().includes(needle)),
+  );
   const pendingNew = typed.filter(
     (part) =>
       !students.some((name) => name.toLowerCase() === part.toLowerCase()) &&
@@ -119,6 +177,32 @@ export function Composer({
 
   function removePicked(name: string) {
     setPicked((current) => current.filter((item) => item.toLowerCase() !== name.toLowerCase()));
+  }
+
+  function togglePicked(name: string) {
+    if (picked.some((item) => item.toLowerCase() === name.toLowerCase())) {
+      removePicked(name);
+      return;
+    }
+    setPicked((current) => canonicalNames(students, [...current, name]));
+  }
+
+  function onMemoryDragStart(event: DragStartEvent) {
+    ignoreStudentClick.current = true;
+    setDraggingStudent(String(event.active.data.current?.name ?? ""));
+  }
+
+  function releaseStudentPress() {
+    setDraggingStudent(null);
+    window.setTimeout(() => {
+      ignoreStudentClick.current = false;
+    }, 300);
+  }
+
+  function onMemoryDragEnd(event: DragEndEvent) {
+    const name = String(event.active.data.current?.name ?? "");
+    releaseStudentPress();
+    if (event.over?.id === "student-trash" && name) onRemoveStudent(name);
   }
 
   function save(event: FormEvent) {
@@ -175,38 +259,41 @@ export function Composer({
               {pendingNew.length === 1 ? "New student" : "New students"} — remembered after you add the class.
             </p>
           ) : null}
-          {picked.length > 0 ? (
-            <div className="chip-list chip-list--picked" aria-label="Students in this class">
-              {picked.map((name) => (
-                <span key={name} className="chip is-on">
-                  <span className="chip__name">{name}</span>
-                  <button type="button" className="chip__x" aria-label={`Remove ${name} from this class`} onClick={() => removePicked(name)}>
-                    ×
-                  </button>
-                </span>
-              ))}
-            </div>
-          ) : null}
-          {choices.length > 0 ? (
-            <div className="chip-list">
-              {choices.map((name) => {
-                const unused = !lessons.some((lesson) =>
-                  lesson.students.some((student) => student.toLowerCase() === name.toLowerCase()),
-                );
-                return (
-                  <span key={name} className="chip">
-                    <button type="button" onClick={() => setPicked((current) => canonicalNames(students, [...current, name]))}>
-                      {name}
-                    </button>
-                    {unused ? (
-                      <button type="button" className="chip__x" aria-label={`Remove ${name}`} onClick={() => onRemoveStudent(name)}>
+          {remembered.length > 0 || selectedOnly.length > 0 ? (
+            <DndContext
+              sensors={memorySensors}
+              onDragStart={onMemoryDragStart}
+              onDragCancel={releaseStudentPress}
+              onDragEnd={onMemoryDragEnd}
+            >
+              <div className={cx("student-memory", draggingStudent && "is-armed")}>
+                <div className="chip-list" aria-label="Remembered students">
+                  {remembered.map((name) => (
+                    <MemoryChip
+                      key={name}
+                      name={name}
+                      selected={picked.some((item) => item.toLowerCase() === name.toLowerCase())}
+                      ignoreClick={ignoreStudentClick}
+                      onToggle={() => togglePicked(name)}
+                    />
+                  ))}
+                  {selectedOnly.map((name) => (
+                    <span key={name} className="chip is-on">
+                      <button type="button" className="chip__name" aria-pressed="true" onClick={() => removePicked(name)}>
+                        {name}
+                      </button>
+                      <button type="button" className="chip__x" aria-label={`Remove ${name} from this class`} onClick={() => removePicked(name)}>
                         ×
                       </button>
-                    ) : null}
-                  </span>
-                );
-              })}
-            </div>
+                    </span>
+                  ))}
+                </div>
+                {remembered.length > 0 ? <StudentTrash hidden={!draggingStudent} /> : null}
+              </div>
+              <DragOverlay dropAnimation={null}>
+                {draggingStudent ? <span className="chip memory-chip--overlay">{draggingStudent}</span> : null}
+              </DragOverlay>
+            </DndContext>
           ) : null}
         </section>
 

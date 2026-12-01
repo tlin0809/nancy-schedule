@@ -1001,6 +1001,60 @@ button:disabled {
   max-height: none;
 }
 
+.student-memory {
+  position: relative;
+}
+
+.student-memory.is-armed .chip-list {
+  padding-right: 96px;
+}
+
+.student-trash {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  right: 0;
+  width: 84px;
+  min-height: 64px;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  border: 1.5px dashed var(--accent);
+  border-radius: 6px;
+  color: var(--accent);
+  background: var(--surface);
+}
+
+.student-trash.is-hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.student-trash.is-over {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+.chip.is-dragging {
+  opacity: 0.35;
+}
+
+.student-memory .chip button {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.memory-chip--overlay {
+  min-height: 40px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 700;
+  box-shadow: var(--shadow);
+  cursor: grabbing;
+}
+
 .chip {
   display: inline-flex;
   align-items: center;
